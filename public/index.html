@@ -99,9 +99,6 @@
                   <h2 id="submission-form-heading">Submit Deliverable</h2>
                   <p class="card-desc">Every new deliverable is validated on the server and saved as <strong>Pending</strong>.</p>
                 </div>
-                <button type="button" id="fill-demo-btn" class="btn btn-secondary">
-                  Fill Demo Data
-                </button>
               </div>
 
               <form id="submission-form" action="/api/submissions" method="POST" aria-labelledby="submission-form-heading" novalidate>
@@ -122,7 +119,7 @@
                     enterkeyhint="next"
                     aria-describedby="title-hint"
                     data-error="title-error"
-                    placeholder="e.g. OAuth2 PKCE Login Flow"
+                    placeholder="Enter project title"
                   >
                   <div id="title-error" class="error-msg">
                     <span class="error-icon" role="img" aria-label="Error">!</span>
@@ -147,7 +144,7 @@
                     enterkeyhint="next"
                     aria-describedby="repo-hint"
                     data-error="repo-error"
-                    placeholder="https://github.com/acme-remote/payments-api"
+                    placeholder="https://github.com/owner/repository"
                   >
                   <div id="repo-error" class="error-msg">
                     <span class="error-icon" role="img" aria-label="Error">!</span>
@@ -169,7 +166,7 @@
                     enterkeyhint="done"
                     aria-describedby="summary-hint"
                     data-error="summary-error"
-                    placeholder="Implemented retry queue with exponential backoff and added integration tests."
+                    placeholder="Summarize what was built or updated for review"
                   ></textarea>
                   <div id="summary-error" class="error-msg">
                     <span class="error-icon" role="img" aria-label="Error">!</span>

@@ -1,22 +1,4 @@
 (() => {
-  const DEMO_PRESETS = [
-    {
-      title: "OAuth2 PKCE Login Flow",
-      repoUrl: "https://github.com/acme-remote/oauth-pkce-client",
-      summary: "Replaced implicit grant with PKCE code challenge flow and added token revocation on logout."
-    },
-    {
-      title: "Rate Limiter Redis Middleware",
-      repoUrl: "https://github.com/acme-remote/edge-rate-limiter",
-      summary: "Added sliding-window per-tenant API throttling with configurable burst headers."
-    },
-    {
-      title: "Automated Migration Runner",
-      repoUrl: "https://github.com/acme-remote/schema-migrator",
-      summary: "Added checksum verification and dry-run SQL diff preview for release pipelines."
-    }
-  ];
-
   const STATUS_ICONS = {
     Pending: "◷",
     Approved: "✓",
@@ -24,7 +6,6 @@
   };
 
   let submissions = [];
-  let demoIndex = 0;
 
   // DOM references
   const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
@@ -40,7 +21,6 @@
   const submissionForm = document.getElementById("submission-form");
   const formServerError = document.getElementById("form-server-error");
   const submitBtn = document.getElementById("submit-btn");
-  const fillDemoBtn = document.getElementById("fill-demo-btn");
   const titleInput = document.getElementById("project-title");
   const repoInput = document.getElementById("repo-url");
   const summaryInput = document.getElementById("project-summary");
@@ -669,24 +649,6 @@
       showBanner("Unable to reach the server to load submissions.", true);
     }
   }
-
-  fillDemoBtn.addEventListener("click", () => {
-    const preset = DEMO_PRESETS[demoIndex % DEMO_PRESETS.length];
-    demoIndex += 1;
-
-    titleInput.value = preset.title;
-    repoInput.value = preset.repoUrl;
-    summaryInput.value = preset.summary;
-
-    formServerError.hidden = true;
-    for (const input of [titleInput, repoInput, summaryInput]) {
-      input.setCustomValidity("");
-      fallbackDirtyState.delete(input);
-      input.classList.remove("user-invalid-fallback", "user-valid-fallback");
-      syncAria(input);
-    }
-    titleInput.focus();
-  });
 
   submissionForm.addEventListener("submit", async (e) => {
     e.preventDefault();
