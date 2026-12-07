@@ -65,12 +65,13 @@ async function requestJson(route, options = {}) {
         serverProc = await startServer();
         assert.equal(fs.existsSync(TEST_DB_PATH), true, "SQLite DB should auto-create on startup");
 
-        // TC-00: Initial list is empty with count = 0
+        // TC-00: Initial list contains 3 seeded demo records
         const initialList = await requestJson("/api/submissions");
         assert.equal(initialList.status, 200);
         assert.equal(initialList.body.success, true);
-        assert.equal(initialList.body.count, 0);
-        assert.deepEqual(initialList.body.submissions, []);
+        assert.equal(initialList.body.count, 3);
+        assert.equal(initialList.body.submissions.length, 3);
+        console.log("PASS TC-00: Automatic SQLite initialization and demo seeding (count = 3)");
 
         // TC-01: Valid project submission -> HTTP 201 and Pending status
         const validCreate = await requestJson("/api/submissions", {
@@ -105,6 +106,7 @@ async function requestJson(route, options = {}) {
             });
             assert.equal(res.status, 400, `Expected 400 for ${payload.title}`);
             assert.equal(res.body.success, false);
+            assert.ok(res.body.error && res.body.message);
         }
         console.log("PASS TC-02: Invalid GitHub repository URLs rejected (HTTP 400)");
 
@@ -119,7 +121,7 @@ async function requestJson(route, options = {}) {
         assert.match(missingFeedback.body.message, /feedback comment is required/i);
         console.log("PASS TC-03: Changes Requested without feedback rejected (HTTP 400)");
 
-        // TC-04: Valid review with feedback -> HTTP 200 and updated status + feedback
+        // TC-04: Valid Changes Requested review with feedback -> HTTP 200
         const validReview = await requestJson(`/api/submissions/${createdId}/review`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -132,22 +134,12 @@ async function requestJson(route, options = {}) {
         assert.equal(validReview.body.success, true);
         assert.equal(validReview.body.submission.status, "Changes Requested");
         assert.equal(validReview.body.submission.feedback, "Add unit tests for expired JWT tokens.");
-        console.log("PASS TC-04: Valid review with feedback updated (HTTP 200)");
+        console.log("PASS TC-04: Valid Changes Requested review updated (HTTP 200)");
 
-        // TC-05: Approved with optional (empty) feedback -> HTTP 200
-        const secondCreate = await requestJson("/api/submissions", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                title: "Health Endpoint",
-                repoUrl: "https://www.github.com/octocat/Spoon-Knife",
-                summary: "Added healthcheck route."
-            })
-        });
-        assert.equal(secondCreate.status, 201);
-        const secondId = secondCreate.body.submission.id;
-
-        const approvedReview = await requestJson(`/api/submissions/${secondId}/review`, {
+        // TC-05: Successful approval save with optional feedback -> HTTP 200
+        const pendingDemo = initialList.body.submissions.find((s) => s.status === "Pending");
+        assert.ok(pendingDemo);
+        const approvedReview = await requestJson(`/api/submissions/${pendingDemo.id}/review`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ status: "Approved" })
@@ -155,9 +147,9 @@ async function requestJson(route, options = {}) {
         assert.equal(approvedReview.status, 200);
         assert.equal(approvedReview.body.submission.status, "Approved");
         assert.equal(approvedReview.body.submission.feedback, null);
-        console.log("PASS TC-05: Approved with optional feedback (HTTP 200)");
+        console.log("PASS TC-05: Successful approval save with optional feedback (HTTP 200)");
 
-        // TC-06: Invalid submission ID, unknown ID, malformed JSON, unknown API route
+        // TC-06: Invalid submission ID, unknown ID, and unknown API route
         const badIdRes = await requestJson("/api/submissions/1e2/review", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -177,19 +169,24 @@ async function requestJson(route, options = {}) {
         assert.equal(unknownApiRes.body.success, false);
         console.log("PASS TC-06: Error handling for invalid ID, 404 resource, and 404 API route");
 
-        // TC-07: SQLite persistence across server restart
+        // TC-07: SQLite persistence across server restart (no duplicate seeding)
         await stopServer(serverProc);
         serverProc = await startServer();
 
         const listAfterRestart = await requestJson("/api/submissions");
         assert.equal(listAfterRestart.status, 200);
-        assert.equal(listAfterRestart.body.count, 2);
-        assert.equal(listAfterRestart.body.submissions.length, 2);
-        const persisted = listAfterRestart.body.submissions.find((s) => s.id === createdId);
-        assert.ok(persisted);
-        assert.equal(persisted.status, "Changes Requested");
-        assert.equal(persisted.feedback, "Add unit tests for expired JWT tokens.");
-        console.log("PASS TC-07: SQLite persistence verified across server restart");
+        assert.equal(listAfterRestart.body.count, 4);
+        assert.equal(listAfterRestart.body.submissions.length, 4);
+
+        const persistedCreated = listAfterRestart.body.submissions.find((s) => s.id === createdId);
+        assert.ok(persistedCreated);
+        assert.equal(persistedCreated.status, "Changes Requested");
+        assert.equal(persistedCreated.feedback, "Add unit tests for expired JWT tokens.");
+
+        const persistedApproved = listAfterRestart.body.submissions.find((s) => s.id === pendingDemo.id);
+        assert.ok(persistedApproved);
+        assert.equal(persistedApproved.status, "Approved");
+        console.log("PASS TC-07: SQLite persistence verified across server restart (no duplicate seeding)");
 
         console.log("\nALL AUTOMATED TESTS PASSED");
     } finally {

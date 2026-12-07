@@ -15,7 +15,8 @@ const createSubmission = (req, res) => {
         if (error) {
             return res.status(400).json({
                 success: false,
-                message: error
+                message: error,
+                error
             });
         }
 
@@ -88,9 +89,11 @@ const listSubmissions = (req, res) => {
 const reviewSubmission = (req, res) => {
     try {
         if (!POSITIVE_INT_REGEX.test(String(req.params.id || ""))) {
+            const msg = "Invalid submission ID";
             return res.status(400).json({
                 success: false,
-                message: "Invalid submission ID"
+                message: msg,
+                error: msg
             });
         }
 
@@ -112,7 +115,8 @@ const reviewSubmission = (req, res) => {
         if (error) {
             return res.status(400).json({
                 success: false,
-                message: error
+                message: error,
+                error
             });
         }
 

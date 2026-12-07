@@ -4,10 +4,10 @@ A full-stack web application that gives remote software teams a single workspace
 
 ## Main Features
 
-- **Developer Screen**: Submit a project title, public GitHub repository URL, and short summary. Inputs are validated on both client and server, and every new submission is saved with status `Pending`.
+- **Developer Screen**: Submit a project title, public GitHub repository URL (`https://github.com/<owner>/<repo>`), and short summary. Inputs are validated on both client and server, and every new submission is saved with status `Pending`.
 - **Deliverables Tracker**: View submitted repositories with live status badges, timestamps, and reviewer feedback.
 - **Reviewer Screen**: Filter submissions by search query or status, choose `Approved` or `Changes Requested`, enforce a mandatory feedback comment when requesting changes (optional when approving), and update records immediately.
-- **Persistent SQLite Storage**: Automatically initializes a single `submissions` table on server startup so submissions and reviews persist across server restarts.
+- **Persistent SQLite Storage**: Automatically initializes a single `submissions` table on startup and seeds default demo submissions once if the table is empty, preserving all records across server restarts.
 
 ## Technology Stack
 
@@ -23,7 +23,7 @@ github-review-manager/
 ├── controllers/
 │   └── submissionController.js   # Request handlers for create, list, and review
 ├── database/
-│   └── db.js                     # SQLite connection & automatic schema initialization
+│   └── db.js                     # SQLite connection, auto-schema & first-run demo seed
 ├── public/
 │   ├── css/
 │   │   └── styles.css            # Responsive light/dark/high-contrast UI styles
@@ -45,12 +45,12 @@ github-review-manager/
 
 ## Prerequisites
 
-- **Node.js** v18+ (includes built-in `fetch` used by the test suite; tested on Node.js v24)
+- **Node.js** v18+ (includes built-in `fetch` used by `tests/api.test.js`; tested on Node.js v24)
 - **npm** (bundled with Node.js)
 
-## Installation & Setup
+## Quick-Start Installation
 
-1. Clone the repository and move into the project directory:
+1. Clone the repository and enter the directory:
    ```bash
    git clone https://github.com/Snehu2305/github-review-manager.git
    cd github-review-manager
@@ -59,28 +59,24 @@ github-review-manager/
    ```bash
    npm install
    ```
-3. *(Optional)* Create a `.env` file if you want to override the default port (`5000`):
+3. *(Optional)* Create a `.env` file to customize the port (defaults to `5000`):
    ```env
    PORT=5000
    ```
 
 ## Required npm Commands
 
-- `npm start` — Start the production server (`node server.js`)
+- `npm start` — Start the server (`node server.js`)
 - `npm run dev` — Start the development server with auto-reload (`nodemon server.js`)
-- `npm test` — Run the automated API, validation, and SQLite persistence test suite (`node tests/api.test.js`)
+- `npm test` — Run the automated API, validation, and SQLite restart-persistence test suite (`node tests/api.test.js`)
 
 ## Starting & Accessing the Application
 
-Start the development server:
+Start the server in development mode or production mode:
 
 ```bash
 npm run dev
-```
-
-Or run directly:
-
-```bash
+# or
 npm start
 ```
 
@@ -90,9 +86,11 @@ Open your browser at:
 http://localhost:5000
 ```
 
+On initial launch against an empty database, `database/db.js` automatically creates `database/submissions.db` and seeds 3 default demo submissions (`Pending`, `Changes Requested`, and `Approved`) so both screens are immediately usable.
+
 ## REST API Endpoints
 
-All submission endpoints are mounted under `/api/submissions`.
+All submission endpoints are mounted under `/api/submissions` and use parameterized SQLite queries.
 
 ### 1. Create Submission — `POST /api/submissions`
 
@@ -113,7 +111,7 @@ Validates `title`, `repoUrl`, and `summary` on the server and saves the record w
   "success": true,
   "message": "Submission created successfully",
   "submission": {
-    "id": 1,
+    "id": 4,
     "title": "Auth Middleware",
     "repo_url": "https://github.com/octocat/Hello-World",
     "summary": "Implemented token verification middleware.",
@@ -129,7 +127,8 @@ Validates `title`, `repoUrl`, and `summary` on the server and saves the record w
 ```json
 {
   "success": false,
-  "message": "Please enter a valid public GitHub repository URL (e.g. https://github.com/owner/repository)"
+  "message": "Please enter a valid public GitHub repository URL (e.g. https://github.com/owner/repository)",
+  "error": "Please enter a valid public GitHub repository URL (e.g. https://github.com/owner/repository)"
 }
 ```
 
@@ -146,7 +145,7 @@ Retrieves all submissions ordered by most recently updated first (supports optio
   "count": 1,
   "submissions": [
     {
-      "id": 1,
+      "id": 4,
       "title": "Auth Middleware",
       "repo_url": "https://github.com/octocat/Hello-World",
       "summary": "Implemented token verification middleware.",
@@ -165,7 +164,7 @@ Retrieves all submissions ordered by most recently updated first (supports optio
 
 Updates the submission `status` (`"Approved"` or `"Changes Requested"`) and `feedback`. Feedback is **required** when `status` is `"Changes Requested"` and optional when `"Approved"`.
 
-**Request Body:**
+**Request Body (`Changes Requested`):**
 ```json
 {
   "status": "Changes Requested",
@@ -179,7 +178,7 @@ Updates the submission `status` (`"Approved"` or `"Changes Requested"`) and `fee
   "success": true,
   "message": "Submission marked as Changes Requested",
   "submission": {
-    "id": 1,
+    "id": 4,
     "title": "Auth Middleware",
     "repo_url": "https://github.com/octocat/Hello-World",
     "summary": "Implemented token verification middleware.",
@@ -193,17 +192,62 @@ Updates the submission `status` (`"Approved"` or `"Changes Requested"`) and `fee
 
 ## Database Initialization & Persistence
 
-- On server startup, `database/db.js` automatically connects to `database/submissions.db` (or `process.env.DB_PATH` if provided), enables SQLite WAL mode, and executes `CREATE TABLE IF NOT EXISTS submissions (...)`.
-- No manual database setup or migration scripts are required.
-- Existing records are preserved across server restarts.
-- `database/*.db*` files (including `-wal` and `-shm`) are excluded from Git via `.gitignore`.
+- On server startup, `database/db.js` automatically connects to `database/submissions.db` (or `process.env.DB_PATH` if set), enables SQLite WAL mode, and runs `CREATE TABLE IF NOT EXISTS submissions (...)`.
+- If `submissions` has `0` rows, `database/db.js` inserts 3 demo records inside a single transaction; subsequent restarts preserve all existing data without duplicating demo rows.
+- `database/*.db*` files (`.db`, `.db-wal`, `.db-shm`) are excluded from Git via `.gitignore`.
 
-## Testing
+## Testing Instructions
 
-Run the automated test suite:
+### Automated Test Suite
+
+Run all automated API, validation, and server-restart persistence checks:
 
 ```bash
 npm test
 ```
 
-The test runner spawns `server.js` against an isolated temporary SQLite database in the OS temp directory (`DB_PATH`), verifies automatic database creation, tests all three REST endpoints and validation rules, verifies persistence across a server restart, and cleans up the temporary directory afterward. See [TEST_LOG.md](TEST_LOG.md) for detailed test cases and results.
+The test runner starts `server.js` with an isolated temporary SQLite database (`DB_PATH`), verifies automatic database creation and initial demo seeding, tests all 3 REST endpoints and HTTP `400`/`404` edge cases, restarts the server to confirm SQLite persistence without duplicate seeding, and cleans up the temporary directory.
+
+### Manual cURL Testing
+
+1. **Create a valid submission (`201`):**
+   ```bash
+   curl -X POST http://localhost:5000/api/submissions \
+     -H "Content-Type: application/json" \
+     -d '{"title":"Rate Limiter","repoUrl":"https://github.com/octocat/Hello-World","summary":"Added Redis token bucket limiter."}'
+   ```
+2. **Test invalid GitHub URL rejection (`400`):**
+   ```bash
+   curl -X POST http://localhost:5000/api/submissions \
+     -H "Content-Type: application/json" \
+     -d '{"title":"Bad URL","repoUrl":"https://gitlab.com/octocat/Hello-World","summary":"Invalid host."}'
+   ```
+3. **Test `Changes Requested` without feedback (`400`):**
+   ```bash
+   curl -X PATCH http://localhost:5000/api/submissions/1/review \
+     -H "Content-Type: application/json" \
+     -d '{"status":"Changes Requested","feedback":"   "}'
+   ```
+4. **Test `Changes Requested` with feedback (`200`):**
+   ```bash
+   curl -X PATCH http://localhost:5000/api/submissions/1/review \
+     -H "Content-Type: application/json" \
+     -d '{"status":"Changes Requested","feedback":"Add integration tests for 429 responses."}'
+   ```
+5. **Test `Approved` workflow without feedback (`200`):**
+   ```bash
+   curl -X PATCH http://localhost:5000/api/submissions/1/review \
+     -H "Content-Type: application/json" \
+     -d '{"status":"Approved"}'
+   ```
+6. **Verify persistence across server restart:** Press `Ctrl+C` to stop `npm start`, run `npm start` again, and fetch `GET http://localhost:5000/api/submissions` (or refresh `http://localhost:5000`) to confirm your updated submissions remain intact.
+
+### Manual Browser UI Walkthrough
+
+1. Open `http://localhost:5000` — confirm the **Developer Screen** and **Reviewer Screen** tabs display the seeded submissions.
+2. On **Developer Screen**, submit a new deliverable with a valid `https://github.com/<owner>/<repo>` URL and confirm it appears in **Recent Deliverables** as `Pending`.
+3. Switch to **Reviewer Screen**, select `Changes Requested` with an empty comment, click **Save Review** (confirm validation blocks it), then enter a comment and save (confirm badge & feedback update).
+4. On another submission, select `Approved` with an empty comment and click **Save Review** (confirm it saves cleanly as `Approved`).
+5. Restart the server (`Ctrl+C`, then `npm start`) and reload the browser to confirm all changes persisted in SQLite.
+
+See [TEST_LOG.md](TEST_LOG.md) for full test execution records and bug inspection notes.

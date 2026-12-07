@@ -27,6 +27,48 @@ db.exec(`
     )
 `);
 
+// Seed default demo data once when the table is empty
+const { count } = db.prepare("SELECT COUNT(*) AS count FROM submissions").get();
+
+if (count === 0) {
+    const demoSubmissions = [
+        {
+            title: "Auth Token Refresh Service",
+            repo_url: "https://github.com/acme-team/auth-token-service",
+            summary: "Added sliding-window JWT refresh rotation and unit tests for expired session edge cases.",
+            status: "Pending",
+            feedback: null
+        },
+        {
+            title: "Billing Webhook Retry Worker",
+            repo_url: "https://github.com/acme-team/billing-webhook-worker",
+            summary: "Implemented exponential backoff queue for invoice webhook failures.",
+            status: "Changes Requested",
+            feedback: "Please add idempotency key checks before enqueueing retries and document max backoff limits."
+        },
+        {
+            title: "Realtime Presence Indicator",
+            repo_url: "https://github.com/acme-team/realtime-presence",
+            summary: "Built active-collaborator status indicator using WebSocket heartbeat events.",
+            status: "Approved",
+            feedback: "Clean connection cleanup on unmount and solid fallback handling."
+        }
+    ];
+
+    const insertDemo = db.prepare(`
+        INSERT INTO submissions (title, repo_url, summary, status, feedback)
+        VALUES (@title, @repo_url, @summary, @status, @feedback)
+    `);
+
+    const seedOnce = db.transaction((items) => {
+        for (const item of items) {
+            insertDemo.run(item);
+        }
+    });
+
+    seedOnce(demoSubmissions);
+}
+
 console.log("SQLite database connected successfully!");
 
 module.exports = db;

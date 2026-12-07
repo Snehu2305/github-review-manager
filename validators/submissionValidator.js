@@ -1,5 +1,5 @@
 const ALLOWED_REVIEW_STATUSES = new Set(["Approved", "Changes Requested"]);
-const GITHUB_OWNER_REGEX = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+const GITHUB_OWNER_REGEX = /^[A-Za-z0-9_-]{1,39}$/;
 const GITHUB_REPO_REGEX = /^[A-Za-z0-9._-]{1,100}$/;
 
 function parseGithubRepoUrl(rawUrl) {
