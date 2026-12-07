@@ -1,7 +1,39 @@
 const ALLOWED_REVIEW_STATUSES = new Set(["Approved", "Changes Requested"]);
+const GITHUB_OWNER_REGEX = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+const GITHUB_REPO_REGEX = /^[A-Za-z0-9._-]{1,100}$/;
+
+function parseGithubRepoUrl(rawUrl) {
+    if (typeof rawUrl !== "string" || !rawUrl.trim()) {
+        return null;
+    }
+
+    try {
+        const url = new URL(rawUrl.trim());
+        const hostname = url.hostname.toLowerCase();
+
+        if (url.protocol !== "https:") return null;
+        if (hostname !== "github.com" && hostname !== "www.github.com") return null;
+        if (url.username || url.password || url.search || url.hash) return null;
+
+        const segments = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+        if (segments.length !== 2) return null;
+
+        const [owner, repo] = segments;
+        if (!GITHUB_OWNER_REGEX.test(owner)) return null;
+        if (!GITHUB_REPO_REGEX.test(repo) || repo === "." || repo === "..") return null;
+
+        return `https://github.com/${owner}/${repo}`;
+    } catch {
+        return null;
+    }
+}
+
+function isPlainObject(value) {
+    return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
 
 function validateSubmission(data) {
-    if (!data || typeof data !== "object") {
+    if (!isPlainObject(data)) {
         return "Request body must be a JSON object";
     }
 
@@ -19,6 +51,10 @@ function validateSubmission(data) {
         return "GitHub repository URL is required";
     }
 
+    if (!parseGithubRepoUrl(repoUrl)) {
+        return "Please enter a valid public GitHub repository URL (e.g. https://github.com/owner/repository)";
+    }
+
     if (typeof summary !== "string" || !summary.trim()) {
         return "Project summary is required";
     }
@@ -27,25 +63,11 @@ function validateSubmission(data) {
         return "Project summary must be 500 characters or fewer";
     }
 
-    try {
-        const url = new URL(repoUrl.trim());
-
-        if (
-            url.protocol !== "https:" ||
-            url.hostname.toLowerCase() !== "github.com" ||
-            !/^\/[^/]+\/[^/]+\/?$/.test(url.pathname)
-        ) {
-            return "Please enter a valid GitHub repository URL (e.g. https://github.com/org/repo)";
-        }
-    } catch {
-        return "Invalid GitHub repository URL";
-    }
-
     return null;
 }
 
 function validateReview(data) {
-    if (!data || typeof data !== "object") {
+    if (!isPlainObject(data)) {
         return "Request body must be a JSON object";
     }
 
@@ -72,4 +94,8 @@ function validateReview(data) {
     return null;
 }
 
-module.exports = { validateSubmission, validateReview };
+module.exports = {
+    parseGithubRepoUrl,
+    validateSubmission,
+    validateReview
+};

@@ -1,7 +1,12 @@
 const db = require("../database/db");
-const { validateSubmission, validateReview } = require("../validators/submissionValidator");
+const {
+    parseGithubRepoUrl,
+    validateSubmission,
+    validateReview
+} = require("../validators/submissionValidator");
 
 const ALLOWED_STATUS_FILTERS = new Set(["Pending", "Approved", "Changes Requested"]);
+const POSITIVE_INT_REGEX = /^[1-9]\d*$/;
 
 const createSubmission = (req, res) => {
     try {
@@ -15,7 +20,7 @@ const createSubmission = (req, res) => {
         }
 
         const { title, repoUrl, summary } = req.body;
-        const normalizedUrl = repoUrl.trim().replace(/\/+$/, "");
+        const normalizedUrl = parseGithubRepoUrl(repoUrl);
 
         // Insert into database with initial Pending status
         const result = db.prepare(`
@@ -67,6 +72,7 @@ const listSubmissions = (req, res) => {
 
         return res.status(200).json({
             success: true,
+            count: submissions.length,
             submissions
         });
     } catch (error) {
@@ -81,14 +87,14 @@ const listSubmissions = (req, res) => {
 
 const reviewSubmission = (req, res) => {
     try {
-        const id = Number(req.params.id);
-
-        if (!Number.isInteger(id) || id <= 0) {
+        if (!POSITIVE_INT_REGEX.test(String(req.params.id || ""))) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid submission ID"
             });
         }
+
+        const id = Number(req.params.id);
 
         const existing = db.prepare(`
             SELECT * FROM submissions WHERE id = ?

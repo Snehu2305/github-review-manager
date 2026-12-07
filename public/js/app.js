@@ -129,6 +129,9 @@
     (e) => {
       const target = e.target;
       if (!target.matches?.("input, select, textarea")) return;
+      if (target === repoInput && target.value) {
+        target.value = target.value.trim();
+      }
       if (!supportsUserInvalid) {
         const state = fallbackDirtyState.get(target) || { hasInteracted: false, hasBlurred: false };
         state.hasBlurred = true;
@@ -653,6 +656,8 @@
   submissionForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     formServerError.hidden = true;
+
+    repoInput.value = repoInput.value.trim();
 
     const fields = [titleInput, repoInput, summaryInput];
     for (const field of fields) {

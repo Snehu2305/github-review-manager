@@ -26,6 +26,14 @@ app.get("/api/health", (req, res) => {
     });
 });
 
+// Return JSON 404 for unknown API routes
+app.use("/api", (req, res) => {
+    res.status(404).json({
+        success: false,
+        message: "API endpoint not found"
+    });
+});
+
 // Return JSON errors for malformed payloads or unhandled API errors
 app.use((err, req, res, next) => {
     if (err instanceof SyntaxError && err.status === 400 && "body" in err) {

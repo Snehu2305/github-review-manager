@@ -1,12 +1,19 @@
 const Database = require("better-sqlite3");
+const fs = require("fs");
 const path = require("path");
 
+// Allow overriding DB path (e.g. isolated test runs) while defaulting to database/submissions.db
+const dbPath = process.env.DB_PATH
+    ? path.resolve(process.env.DB_PATH)
+    : path.join(__dirname, "submissions.db");
+
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
 // Create database connection
-const dbPath = path.join(__dirname, "submissions.db");
 const db = new Database(dbPath);
 db.pragma("journal_mode = WAL");
 
-// Create submissions table
+// Create submissions table automatically on startup
 db.exec(`
     CREATE TABLE IF NOT EXISTS submissions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
