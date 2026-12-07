@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitHub Review Manager</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="/js/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="18" r="3"></circle>
+            <circle cx="6" cy="6" r="3"></circle>
+            <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
+            <line x1="6" y1="9" x2="6" y2="21"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>GitHub Review Manager</h1>
+          <p class="subtitle">Track team deliverables from submission to approval without losing links in chat.</p>
+        </div>
+      </div>
+
+      <section class="stats-bar" aria-label="Deliverable status summary">
+        <div class="stat-pill">
+          <span class="stat-label">Total</span>
+          <strong id="count-total" class="stat-value">0</strong>
+        </div>
+        <div class="stat-pill stat-pending">
+          <span class="stat-label">Pending</span>
+          <strong id="count-pending" class="stat-value">0</strong>
+        </div>
+        <div class="stat-pill stat-changes">
+          <span class="stat-label">Changes Requested</span>
+          <strong id="count-changes" class="stat-value">0</strong>
+        </div>
+        <div class="stat-pill stat-approved">
+          <span class="stat-label">Approved</span>
+          <strong id="count-approved" class="stat-value">0</strong>
+        </div>
+      </section>
+    </header>
+
+    <main class="main-content">
+      <div class="tabs-container">
+        <div class="tablist" role="tablist" aria-label="Workspace screens">
+          <button
+            type="button"
+            role="tab"
+            id="tab-developer"
+            class="tab-btn"
+            aria-selected="true"
+            tabindex="0"
+          >
+            <span class="tab-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 18 22 12 16 6"></polyline>
+                <polyline points="8 6 2 12 8 18"></polyline>
+              </svg>
+            </span>
+            Developer Screen
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-reviewer"
+            class="tab-btn"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            <span class="tab-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 11l3 3L22 4"></path>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+            </span>
+            Reviewer Screen
+            <span id="reviewer-pending-badge" class="tab-counter" hidden>0</span>
+          </button>
+        </div>
+
+        <div id="global-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+        <!-- Developer Screen -->
+        <section
+          id="panel-developer"
+          role="tabpanel"
+          aria-labelledby="tab-developer"
+          class="tab-panel"
+        >
+          <div class="developer-layout">
+            <div class="card form-card">
+              <div class="card-header">
+                <div>
+                  <h2 id="submission-form-heading">Submit Deliverable</h2>
+                  <p class="card-desc">Every new deliverable is validated on the server and saved as <strong>Pending</strong>.</p>
+                </div>
+                <button type="button" id="fill-demo-btn" class="btn btn-secondary">
+                  Fill Demo Data
+                </button>
+              </div>
+
+              <form id="submission-form" action="/api/submissions" method="POST" aria-labelledby="submission-form-heading" novalidate>
+                <div id="form-server-error" class="form-alert" role="alert" hidden></div>
+
+                <div class="field">
+                  <label for="project-title">
+                    Project Title <span class="required-mark" aria-hidden="true">*</span>
+                  </label>
+                  <span id="title-hint" class="hint">Short deliverable name (max 120 characters).</span>
+                  <input
+                    type="text"
+                    id="project-title"
+                    name="title"
+                    required
+                    maxlength="120"
+                    autocomplete="off"
+                    enterkeyhint="next"
+                    aria-describedby="title-hint"
+                    data-error="title-error"
+                    placeholder="e.g. OAuth2 PKCE Login Flow"
+                  >
+                  <div id="title-error" class="error-msg">
+                    <span class="error-icon" role="img" aria-label="Error">!</span>
+                    <span>Enter a project title (120 characters or fewer).</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="repo-url">
+                    GitHub Repository URL <span class="required-mark" aria-hidden="true">*</span>
+                  </label>
+                  <span id="repo-hint" class="hint">Format: https://github.com/owner/repository</span>
+                  <input
+                    type="url"
+                    id="repo-url"
+                    name="repoUrl"
+                    required
+                    pattern="https://github\.com/[^/]+/[^/]+/?"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    enterkeyhint="next"
+                    aria-describedby="repo-hint"
+                    data-error="repo-error"
+                    placeholder="https://github.com/acme-remote/payments-api"
+                  >
+                  <div id="repo-error" class="error-msg">
+                    <span class="error-icon" role="img" aria-label="Error">!</span>
+                    <span>Enter a valid repository URL like https://github.com/owner/repo.</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="project-summary">
+                    Short Summary <span class="required-mark" aria-hidden="true">*</span>
+                  </label>
+                  <span id="summary-hint" class="hint">Describe what changed and what reviewers should check (max 500 characters).</span>
+                  <textarea
+                    id="project-summary"
+                    name="summary"
+                    rows="4"
+                    required
+                    maxlength="500"
+                    enterkeyhint="done"
+                    aria-describedby="summary-hint"
+                    data-error="summary-error"
+                    placeholder="Implemented retry queue with exponential backoff and added integration tests."
+                  ></textarea>
+                  <div id="summary-error" class="error-msg">
+                    <span class="error-icon" role="img" aria-label="Error">!</span>
+                    <span>Enter a short summary of your deliverable.</span>
+                  </div>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" id="submit-btn" class="btn btn-primary">
+                    Submit as Pending
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card list-card">
+              <div class="card-header">
+                <div>
+                  <h2>Recent Deliverables</h2>
+                  <p class="card-desc">Live status and reviewer feedback synced from SQLite.</p>
+                </div>
+              </div>
+              <div id="developer-submissions-list" class="submission-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Reviewer Screen -->
+        <section
+          id="panel-reviewer"
+          role="tabpanel"
+          aria-labelledby="tab-reviewer"
+          class="tab-panel"
+          hidden
+        >
+          <div class="card">
+            <div class="reviewer-toolbar">
+              <div>
+                <h2>Review Queue</h2>
+                <p class="card-desc">Approve deliverables or request changes with required feedback.</p>
+              </div>
+
+              <search class="filter-controls">
+                <form id="filter-form" class="filter-form" aria-label="Filter submissions">
+                  <div class="filter-group">
+                    <label for="search-input" class="visually-hidden">Search by title, repo, or summary</label>
+                    <input
+                      type="search"
+                      id="search-input"
+                      name="q"
+                      autocorrect="off"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      placeholder="Filter by title or repo..."
+                    >
+                  </div>
+                  <div class="filter-group">
+                    <label for="status-filter" class="visually-hidden">Filter by status</label>
+                    <select id="status-filter" name="status">
+                      <option value="ALL">All Statuses</option>
+                      <option value="Pending">Pending</option>
+                      <option value="Changes Requested">Changes Requested</option>
+                      <option value="Approved">Approved</option>
+                    </select>
+                  </div>
+                </form>
+              </search>
+            </div>
+
+            <div id="reviewer-submissions-list" class="review-list"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
